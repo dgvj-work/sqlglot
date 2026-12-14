@@ -6820,6 +6820,16 @@ class Parser:
                 exp.JSON(this=kind, with_=_with, unique=unique)
             )
         else:
+            # PostgreSQL: expr IS [NOT] [form] NORMALIZED
+            form = None
+            normalized_index = self._index
+            if self._match_texts(("NFC", "NFD", "NFKC", "NFKD")):
+                form = exp.var(self._prev.text.upper())
+            if self._match_text_seq("NORMALIZED"):
+                this = self.expression(exp.IsNormalized(this=this, form=form, negate=negate))
+                return self._parse_column_ops(this)
+            self._retreat(normalized_index)
+
             expression = self._parse_is_rhs()
             if not expression:
                 self._retreat(index)

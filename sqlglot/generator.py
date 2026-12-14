@@ -4961,6 +4961,13 @@ class Generator:
             return self.sql(expression.this if positive else exp.not_(expression.this))
         return self.binary(expression, "IS NOT" if negate else "IS")
 
+    def isnormalized_sql(self, expression: exp.IsNormalized) -> str:
+        this = self.sql(expression, "this")
+        form = self.sql(expression, "form")
+        form = f" {form}" if form else ""
+        op = "IS NOT" if expression.args.get("negate") else "IS"
+        return f"{this} {op}{form} NORMALIZED"
+
     def _like_sql(
         self,
         expression: exp.Like | exp.ILike,

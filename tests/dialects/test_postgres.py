@@ -410,6 +410,13 @@ class TestPostgres(Validator):
         self.validate_identity("SELECT a IS NOT NULL IS NULL FROM t")
         self.validate_identity("SELECT a IS NULL IS NOT NULL FROM t")
         self.validate_identity("SELECT NULL IS NOT NULL IS FALSE")
+        self.validate_identity("SELECT 'a' IS NORMALIZED")
+        self.validate_identity("SELECT 'a' IS NFC NORMALIZED")
+        self.validate_identity("SELECT 'a' IS NFD NORMALIZED")
+        self.validate_identity("SELECT 'a' IS NFKC NORMALIZED")
+        self.validate_identity("SELECT 'a' IS NFKD NORMALIZED")
+        self.validate_identity("SELECT 'a' IS NOT NORMALIZED")
+        self.validate_identity("SELECT 'a' IS NOT NFC NORMALIZED")
         self.validate_identity(
             "CREATE TABLE t (a INT, b BOOLEAN GENERATED ALWAYS AS (a IS NULL) STORED)"
         )

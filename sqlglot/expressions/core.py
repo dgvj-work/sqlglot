@@ -2248,6 +2248,10 @@ class Is(Expression, Binary, Predicate):
     arg_types = {"this": True, "expression": True, "negate": False}
 
 
+class IsNormalized(Expression, Predicate):
+    arg_types = {"this": True, "form": False, "negate": False}
+
+
 class Like(Expression, Binary, Predicate):
     arg_types = {"this": True, "expression": True, "negate": False}
 

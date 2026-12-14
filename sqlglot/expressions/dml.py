@@ -163,6 +163,10 @@ class CopyParameter(Expression):
     arg_types = {"this": True, "expression": False, "expressions": False}
 
 
+class Program(Expression):
+    arg_types = {"this": True}
+
+
 class Copy(Expression, DML):
     arg_types = {
         "this": True,

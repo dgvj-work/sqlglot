@@ -10903,6 +10903,11 @@ class Parser:
         return expr
 
     def _parse_file_location(self) -> exp.Expr | None:
+        # PostgreSQL: COPY ... FROM/TO PROGRAM 'command'
+        if self._match_text_seq("PROGRAM"):
+            return self.expression(
+                exp.Program(this=self._parse_string() or self._parse_field())
+            )
         return self._parse_field()
 
     def _parse_copy(self) -> exp.Copy | exp.Command:

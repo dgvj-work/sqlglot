@@ -5965,6 +5965,9 @@ class Generator:
 
         return f"{option}{op}{value}"
 
+    def program_sql(self, expression: exp.Program) -> str:
+        return f"PROGRAM {self.sql(expression, 'this')}"
+
     def credentials_sql(self, expression: exp.Credentials) -> str:
         cred_expr = expression.args.get("credentials")
         if isinstance(cred_expr, exp.Literal):

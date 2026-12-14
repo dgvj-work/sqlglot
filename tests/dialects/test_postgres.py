@@ -1576,6 +1576,10 @@ FROM json_data, field_ids""",
         self.validate_identity(
             "COPY (SELECT * FROM t) TO 'file' WITH (FORMAT format, HEADER MATCH, FREEZE TRUE)"
         )
+        self.validate_identity("COPY t FROM PROGRAM 'cmd'")
+        self.validate_identity("COPY t TO PROGRAM 'cmd'")
+        self.validate_identity("COPY t FROM PROGRAM 'cmd' WITH (FORMAT text)")
+        self.validate_identity("COPY t (a, b) FROM PROGRAM 'cmd' WITH (FORMAT csv, HEADER)")
         self.validate_identity("cast(a as FLOAT)", "CAST(a AS DOUBLE PRECISION)")
         self.validate_identity("cast(a as FLOAT8)", "CAST(a AS DOUBLE PRECISION)")
         self.validate_identity("cast(a as FLOAT4)", "CAST(a AS REAL)")

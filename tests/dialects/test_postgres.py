@@ -2766,6 +2766,11 @@ CROSS JOIN JSON_ARRAY_ELEMENTS(CAST(JSON_EXTRACT_PATH(tbox, 'boxes') AS JSON)) A
         )
 
     def test_extract_date_parts(self):
+        # Quoted EXTRACT fields must stay quoted so their text is not emitted as SQL.
+        self.validate_identity(
+            'SELECT EXTRACT("day FROM src) ; DROP TABLE users; -- " FROM CURRENT_TIMESTAMP)'
+        )
+        self.validate_identity('SELECT EXTRACT("dec" FROM CAST(\'2024-01-01\' AS DATE))')
         self.validate_all(
             "SELECT EXTRACT(ISODOW FROM CURRENT_DATE)",
             read={"trino": "SELECT DAY_OF_WEEK(CURRENT_DATE)"},

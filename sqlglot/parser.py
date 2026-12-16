@@ -1680,6 +1680,15 @@ class Parser:
         "FLOOR": lambda self: self._parse_ceil_floor(exp.Floor),
         "GAP_FILL": lambda self: self._parse_gap_fill(),
         "INITCAP": lambda self: self._parse_initcap(),
+        "JSON_ARRAY": lambda self: self._parse_json_array(
+            exp.JSONArray,
+            expressions=self._parse_csv(lambda: self._parse_format_json(self._parse_bitwise())),
+        ),
+        "JSON_ARRAYAGG": lambda self: self._parse_json_array(
+            exp.JSONArrayAgg,
+            this=self._parse_format_json(self._parse_bitwise()),
+            order=self._parse_order(),
+        ),
         "JSON_OBJECT": lambda self: self._parse_json_object(),
         "JSON_OBJECTAGG": lambda self: self._parse_json_object(agg=True),
         "JSON_TABLE": lambda self: self._parse_json_table(),
@@ -9217,6 +9226,16 @@ class Parser:
 
     @t.overload
     def _parse_json_object(self, agg: t.Literal[True]) -> exp.JSONObjectAgg: ...
+
+    def _parse_json_array(self, expr_type: type[E], **kwargs) -> E:
+        return self.expression(
+            expr_type(
+                null_handling=self._parse_on_handling("NULL", "NULL", "ABSENT"),
+                return_type=self._match_text_seq("RETURNING") and self._parse_type(),
+                strict=self._match_text_seq("STRICT"),
+                **kwargs,
+            )
+        )
 
     def _parse_json_object(self, agg=False):
         star = self._parse_star()

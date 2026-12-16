@@ -1682,6 +1682,17 @@ FROM json_data, field_ids""",
         self.validate_identity(
             "SELECT JSON_OBJECTAGG(k: v RETURNING BYTEA FORMAT JSON ENCODING UTF8) FROM t"
         )
+        self.validate_identity("SELECT JSON_ARRAY(1, 2)")
+        self.validate_identity("SELECT JSON_ARRAY(1, 2 NULL ON NULL)")
+        self.validate_identity("SELECT JSON_ARRAY(1, NULL, 2 ABSENT ON NULL)")
+        self.validate_all(
+            "SELECT JSON_AGG(x) FROM t",
+            read={"postgres": "SELECT JSON_ARRAYAGG(x NULL ON NULL) FROM t"},
+        )
+        self.validate_all(
+            "SELECT JSON_AGG(x ORDER BY x) FROM t",
+            read={"postgres": "SELECT JSON_ARRAYAGG(x ORDER BY x ABSENT ON NULL) FROM t"},
+        )
 
         self.validate_all(
             "SELECT JSONB_OBJECT_AGG(k, v) FROM t",

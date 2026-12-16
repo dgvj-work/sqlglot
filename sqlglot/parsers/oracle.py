@@ -96,8 +96,6 @@ class OracleParser(parser.Parser):
 
     FUNCTION_PARSERS = {
         **{k: v for k, v in parser.Parser.FUNCTION_PARSERS.items() if k != "CONVERT"},
-        "JSON_ARRAY": lambda self: self._parse_oracle_json_array(),
-        "JSON_ARRAYAGG": lambda self: self._parse_oracle_json_arrayagg(),
         "JSON_EXISTS": lambda self: self._parse_json_exists(),
         "JSON_VALUE": lambda self: self._parse_json_value(),
         "LISTAGG": lambda self: self._parse_string_agg(),
@@ -250,29 +248,6 @@ class OracleParser(parser.Parser):
 
         self._retreat(self._index - 1)
         return None
-
-    def _parse_oracle_json_array(self) -> exp.JSONArray:
-        return self._parse_json_array(
-            exp.JSONArray,
-            expressions=self._parse_csv(lambda: self._parse_format_json(self._parse_bitwise())),
-        )
-
-    def _parse_oracle_json_arrayagg(self) -> exp.JSONArrayAgg:
-        return self._parse_json_array(
-            exp.JSONArrayAgg,
-            this=self._parse_format_json(self._parse_bitwise()),
-            order=self._parse_order(),
-        )
-
-    def _parse_json_array(self, expr_type: type[E], **kwargs) -> E:
-        return self.expression(
-            expr_type(
-                null_handling=self._parse_on_handling("NULL", "NULL", "ABSENT"),
-                return_type=self._match_text_seq("RETURNING") and self._parse_type(),
-                strict=self._match_text_seq("STRICT"),
-                **kwargs,
-            )
-        )
 
     def _parse_hint_function_call(self) -> exp.Expr | None:
         if not self._curr or not self._next or self._next.token_type != TokenType.L_PAREN:

@@ -474,8 +474,15 @@ class PostgresParser(parser.Parser):
     ):
         this = super()._parse_generated_as_identity()
 
-        if self._match_text_seq("STORED"):
-            this = self.expression(exp.ComputedColumnConstraint(this=this.expression))
+        if self._match_texts(("STORED", "VIRTUAL")):
+            persisted = self._prev.text.upper() == "STORED"
+
+            if isinstance(this, exp.ComputedColumnConstraint):
+                this.set("persisted", persisted)
+            elif isinstance(this, exp.GeneratedAsIdentityColumnConstraint):
+                this = self.expression(
+                    exp.ComputedColumnConstraint(this=this.expression, persisted=persisted)
+                )
 
         return this
 

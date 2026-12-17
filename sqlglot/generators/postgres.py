@@ -744,7 +744,8 @@ class PostgresGenerator(generator.Generator):
         )
 
     def computedcolumnconstraint_sql(self, expression: exp.ComputedColumnConstraint) -> str:
-        return f"GENERATED ALWAYS AS ({self.sql(expression, 'this')}) STORED"
+        persisted = "STORED" if expression.args.get("persisted") else "VIRTUAL"
+        return f"GENERATED ALWAYS AS ({self.sql(expression, 'this')}) {persisted}"
 
     def isascii_sql(self, expression: exp.IsAscii) -> str:
         return f"({self.sql(expression.this)} ~ '^[[:ascii:]]*$')"

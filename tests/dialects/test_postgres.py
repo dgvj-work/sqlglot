@@ -2909,6 +2909,16 @@ CROSS JOIN JSON_ARRAY_ELEMENTS(CAST(JSON_EXTRACT_PATH(tbox, 'boxes') AS JSON)) A
                 "trino": "START TRANSACTION",
             },
         )
+        # PostgreSQL accepts SQL-standard START TRANSACTION as an alias of BEGIN
+        self.validate_identity("START TRANSACTION", "BEGIN").assert_is(exp.Transaction)
+        self.validate_identity(
+            "START TRANSACTION ISOLATION LEVEL SERIALIZABLE",
+            "BEGIN ISOLATION LEVEL SERIALIZABLE",
+        ).assert_is(exp.Transaction)
+        self.validate_identity(
+            "START TRANSACTION READ WRITE",
+            "BEGIN READ WRITE",
+        ).assert_is(exp.Transaction)
 
         for keyword in ("TRANSACTION", "WORK"):
             for level in (

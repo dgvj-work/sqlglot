@@ -131,6 +131,7 @@ class Postgres(Dialect):
             "||/": TokenType.DPIPE_SLASH,
             "^@": TokenType.CARET_AT,
             "BEGIN": TokenType.BEGIN,
+            "START": TokenType.BEGIN,
             "BIGSERIAL": TokenType.BIGSERIAL,
             "CSTRING": TokenType.PSEUDO_TYPE,
             "DEALLOCATE": TokenType.COMMAND,

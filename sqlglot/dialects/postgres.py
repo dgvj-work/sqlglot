@@ -133,6 +133,7 @@ class Postgres(Dialect):
             "BEGIN": TokenType.BEGIN,
             "BIGSERIAL": TokenType.BIGSERIAL,
             "CSTRING": TokenType.PSEUDO_TYPE,
+            "CLOSE": TokenType.COMMAND,
             "DEALLOCATE": TokenType.COMMAND,
             "DECLARE": TokenType.COMMAND,
             "DISCARD": TokenType.COMMAND,

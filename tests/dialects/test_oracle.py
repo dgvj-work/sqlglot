@@ -550,6 +550,17 @@ class TestOracle(Validator):
                 "postgres": "CAST('2022-01-01' AS DATE)",
             },
         )
+        # ISO date casts from other dialects must use TO_DATE under default NLS_DATE_FORMAT
+        self.validate_all(
+            "SELECT TO_DATE('2024-01-07', 'YYYY-MM-DD')",
+            read={
+                "postgres": "SELECT DATE '2024-01-07'",
+                "trino": "SELECT DATE '2024-01-07'",
+                "duckdb": "SELECT DATE '2024-01-07'",
+                "bigquery": "SELECT DATE '2024-01-07'",
+                "snowflake": "SELECT DATE '2024-01-07'",
+            },
+        )
         self.validate_all(
             "SELECT TO_CHAR(x, 'IYYY-IW')",
             read={
@@ -1202,7 +1213,7 @@ CONNECT BY PRIOR employee_id = manager_id AND LEVEL <= 4"""
             self.validate_all(
                 f"TRUNC(CAST('2024-05-15' AS DATE), '{fmt}')",
                 write={
-                    "oracle": "TRUNC(CAST('2024-05-15' AS DATE), 'CC')",
+                    "oracle": "TRUNC(TO_DATE('2024-05-15', 'YYYY-MM-DD'), 'CC')",
                     "teradata": "TRUNC(CAST('2024-05-15' AS DATE), 'CC')",
                     "exasol": "TRUNC(CAST('2024-05-15' AS DATE), 'CC')",
                     "postgres": "DATE_TRUNC('CENTURY', CAST('2024-05-15' AS DATE))",
@@ -1294,7 +1305,7 @@ CONNECT BY PRIOR employee_id = manager_id AND LEVEL <= 4"""
         self.validate_all(
             "TRUNC(CAST('2024-05-15' AS DATE), 'IW')",
             write={
-                "oracle": "TRUNC(CAST('2024-05-15' AS DATE), 'IW')",
+                "oracle": "TRUNC(TO_DATE('2024-05-15', 'YYYY-MM-DD'), 'IW')",
                 "teradata": "TRUNC(CAST('2024-05-15' AS DATE), 'IW')",
                 "bigquery": "DATE_TRUNC(CAST('2024-05-15' AS DATE), WEEK(MONDAY))",
                 "tsql": "DATETRUNC(ISO_WEEK, CAST('2024-05-15' AS DATE))",

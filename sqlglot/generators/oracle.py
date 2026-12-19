@@ -23,6 +23,18 @@ def _trim_sql(self: OracleGenerator, expression: exp.Trim) -> str:
     return trim_sql(self, expression)
 
 
+def _is_iso_date_string(value: str) -> bool:
+    # YYYY-MM-DD — the form used by DATE '...' literals across dialects
+    return (
+        len(value) == 10
+        and value[4] == "-"
+        and value[7] == "-"
+        and value[:4].isdigit()
+        and value[5:7].isdigit()
+        and value[8:].isdigit()
+    )
+
+
 class OracleGenerator(generator.Generator):
     SELECT_KINDS = ()
     TRY_SUPPORTED = False
@@ -131,6 +143,14 @@ class OracleGenerator(generator.Generator):
         exp.PhysicalProperty: exp.Properties.Location.POST_SCHEMA,
         exp.StorageProperty: exp.Properties.Location.POST_SCHEMA,
     }
+
+    def cast_sql(self, expression: exp.Cast, safe_prefix: str | None = None) -> str:
+        # ISO date strings fail under Oracle's default NLS_DATE_FORMAT (DD-MON-RR).
+        # Emit TO_DATE(..., 'YYYY-MM-DD') the same way DATE '...' / DateStrToDate already do.
+        this = expression.this
+        if expression.is_type(exp.DType.DATE) and this.is_string and _is_iso_date_string(this.name):
+            return self.sql(exp.DateStrToDate(this=this))
+        return super().cast_sql(expression, safe_prefix=safe_prefix)
 
     def datatype_sql(self, expression: exp.DataType) -> str:
         sql = super().datatype_sql(expression)

@@ -410,7 +410,7 @@ class TestExasol(Validator):
                 write={
                     "exasol": "SELECT TO_CHAR(CAST('1999-12-31' AS DATE)) AS TO_CHAR",
                     "presto": "SELECT DATE_FORMAT(CAST('1999-12-31' AS DATE)) AS TO_CHAR",
-                    "oracle": "SELECT TO_CHAR(CAST('1999-12-31' AS DATE)) AS TO_CHAR",
+                    "oracle": "SELECT TO_CHAR(TO_DATE('1999-12-31', 'YYYY-MM-DD')) AS TO_CHAR",
                     "redshift": "SELECT CAST(CAST('1999-12-31' AS DATE) AS VARCHAR(MAX)) AS TO_CHAR",
                     "postgres": "SELECT CAST(CAST('1999-12-31' AS DATE) AS TEXT) AS TO_CHAR",
                 },
@@ -670,7 +670,7 @@ class TestExasol(Validator):
                 f"TRUNC(CAST('2024-05-15' AS DATE), '{fmt}')",
                 write={
                     "exasol": f"TRUNC(CAST('2024-05-15' AS DATE), '{fmt}')",
-                    "oracle": f"TRUNC(CAST('2024-05-15' AS DATE), '{fmt}')",
+                    "oracle": f"TRUNC(TO_DATE('2024-05-15', 'YYYY-MM-DD'), '{fmt}')",
                     "teradata": f"TRUNC(CAST('2024-05-15' AS DATE), '{fmt}')",
                 },
             )

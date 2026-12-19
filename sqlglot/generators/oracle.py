@@ -82,6 +82,8 @@ class OracleGenerator(generator.Generator):
             "TO_DATE", e.this, exp.Literal.string("YYYY-MM-DD")
         ),
         exp.DateTrunc: date_trunc_to_trunc_sql,
+        # DATE_TRUNC from other dialects is usually TimestampTrunc; Oracle has TRUNC, not TIMESTAMP_TRUNC
+        exp.TimestampTrunc: date_trunc_to_trunc_sql,
         exp.EuclideanDistance: rename_func("L2_DISTANCE"),
         exp.ILike: no_ilike_sql,
         exp.LogicalOr: rename_func("MAX"),

@@ -550,6 +550,24 @@ class TestOracle(Validator):
                 "postgres": "CAST('2022-01-01' AS DATE)",
             },
         )
+        # DATE_TRUNC from other dialects must become Oracle TRUNC, not TIMESTAMP_TRUNC
+        self.validate_all(
+            "SELECT TRUNC(d, 'MONTH') FROM t",
+            read={
+                "trino": "SELECT DATE_TRUNC('month', d) FROM t",
+                "duckdb": "SELECT DATE_TRUNC('month', d) FROM t",
+                "postgres": "SELECT DATE_TRUNC('month', d) FROM t",
+                "snowflake": "SELECT DATE_TRUNC('month', d) FROM t",
+            },
+        )
+        self.validate_all(
+            "SELECT TRUNC(d, 'IW') FROM t",
+            read={
+                "trino": "SELECT DATE_TRUNC('week', d) FROM t",
+                "duckdb": "SELECT DATE_TRUNC('week', d) FROM t",
+                "postgres": "SELECT DATE_TRUNC('week', d) FROM t",
+            },
+        )
         self.validate_all(
             "SELECT TO_CHAR(x, 'IYYY-IW')",
             read={

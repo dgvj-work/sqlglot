@@ -335,6 +335,48 @@ class SQLiteParser(parser.Parser):
             return None
         return self.expression(exp.OnConflict(action=exp.var(self._prev.text.upper())))
 
+    def _parse_trailing_constraint_name(self) -> exp.Expr | None:
+        # SQLite accepts a legacy trailing CONSTRAINT name after the constraint body,
+        # e.g. UNIQUE(a) CONSTRAINT one / a UNIQUE CONSTRAINT one.
+        # https://www.sqlite.org/syntax/table-constraint.html
+        if not self._match(TokenType.CONSTRAINT):
+            return None
+        name = self._parse_id_var()
+        if not name:
+            self.raise_error("Expected constraint name")
+        return name
+
+    def _parse_unique_key(self) -> exp.Expr | None:
+        # CONSTRAINT is in ID_VAR_TOKENS, so without this guard a bare column UNIQUE
+        # would consume `CONSTRAINT` as the indexed column name.
+        if self._match(TokenType.CONSTRAINT, advance=False):
+            return None
+        return super()._parse_unique_key()
+
+    def _parse_constraint(self) -> exp.Expr | None:
+        if not self._match(TokenType.CONSTRAINT) or self._match_texts(
+            self.RESERVED_CONSTRAINT_KINDS, advance=False
+        ):
+            constraint = self._parse_unnamed_constraint(constraints=self.SCHEMA_UNNAMED_CONSTRAINTS)
+            name = self._parse_trailing_constraint_name()
+            if constraint and name:
+                return self.expression(exp.Constraint(this=name, expressions=[constraint]))
+            return constraint
+
+        return self.expression(
+            exp.Constraint(this=self._parse_id_var(), expressions=self._parse_unnamed_constraints())
+        )
+
+    def _parse_column_constraint(self) -> exp.Expr | None:
+        constraint = super()._parse_column_constraint()
+        if (
+            isinstance(constraint, exp.ColumnConstraint)
+            and not constraint.args.get("this")
+            and (name := self._parse_trailing_constraint_name())
+        ):
+            constraint.set("this", name)
+        return constraint
+
     def _parse_limit(
         self,
         this: exp.Expr | None = None,

@@ -1910,6 +1910,28 @@ class TestSQLite(Validator):
             self.parse_one("UPDATE OR t SET b = 'x'")
 
     def test_ddl(self):
+        # SQLite legacy trailing CONSTRAINT name after the constraint body (#9681)
+        self.validate_identity(
+            "CREATE TABLE t1(a, UNIQUE(a) CONSTRAINT one)",
+            "CREATE TABLE t1 (a, CONSTRAINT one UNIQUE (a))",
+        )
+        self.validate_identity(
+            "CREATE TABLE t1(a, UNIQUE(a) ON CONFLICT FAIL CONSTRAINT one)",
+            "CREATE TABLE t1 (a, CONSTRAINT one UNIQUE (a) ON CONFLICT FAIL)",
+        )
+        self.validate_identity(
+            "CREATE TABLE t1(a UNIQUE CONSTRAINT one)",
+            "CREATE TABLE t1 (a CONSTRAINT one UNIQUE)",
+        )
+        self.validate_identity(
+            "CREATE TABLE t1(a, PRIMARY KEY(a) CONSTRAINT pk)",
+            "CREATE TABLE t1 (a, CONSTRAINT pk PRIMARY KEY (a))",
+        )
+        self.validate_identity(
+            "CREATE TABLE t1(a, CHECK(a > 0) CONSTRAINT c)",
+            "CREATE TABLE t1 (a, CONSTRAINT c CHECK (a > 0))",
+        )
+
         for conflict_action in ("ABORT", "FAIL", "IGNORE", "REPLACE", "ROLLBACK"):
             with self.subTest(f"ON CONFLICT {conflict_action}"):
                 self.validate_identity(

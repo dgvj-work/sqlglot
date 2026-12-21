@@ -417,6 +417,24 @@ class TestOptimizer(unittest.TestCase):
             'SELECT a FROM "DB".b AS b',
         )
 
+        # Quoted names that look like parameters/placeholders must keep the full alias (#9685)
+        self.assertEqual(
+            optimizer.qualify.qualify(
+                parse_one('SELECT * FROM "$t"', read="snowflake"),
+                dialect="snowflake",
+                qualify_columns=False,
+            ).sql(dialect="snowflake"),
+            'SELECT * FROM "$t" AS "$t"',
+        )
+        self.assertEqual(
+            optimizer.qualify.qualify(
+                parse_one("SELECT * FROM [@x]", read="tsql"),
+                dialect="tsql",
+                qualify_columns=False,
+            ).sql(dialect="tsql"),
+            "SELECT * FROM [@x] AS [@x]",
+        )
+
         self.check_file(
             "qualify_tables",
             optimizer.qualify_tables.qualify_tables,

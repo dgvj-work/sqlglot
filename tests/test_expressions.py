@@ -1585,6 +1585,24 @@ FROM foo""",
     def test_parse_identifier(self):
         self.assertEqual(exp.parse_identifier("a ' b"), exp.to_identifier("a ' b"))
 
+        # Parameter / Placeholder-looking names must still become Identifiers (#9685)
+        self.assertEqual(
+            exp.parse_identifier("$t", dialect="snowflake"),
+            exp.to_identifier("$t"),
+        )
+        self.assertEqual(
+            exp.parse_identifier(":t", dialect="snowflake"),
+            exp.to_identifier(":t"),
+        )
+        self.assertEqual(
+            exp.parse_identifier("@x", dialect="tsql"),
+            exp.to_identifier("@x"),
+        )
+        self.assertEqual(
+            exp.parse_identifier("?", dialect="duckdb"),
+            exp.to_identifier("?"),
+        )
+
     def test_convert_datetime_time(self):
         # Test converting datetime.time objects to TsOrDsToTime expressions
         time_obj = datetime.time(14, 30, 45)

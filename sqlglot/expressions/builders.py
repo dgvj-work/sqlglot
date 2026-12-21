@@ -345,6 +345,11 @@ def parse_identifier(name: str | Identifier, dialect: DialectType = None) -> Ide
     except (ParseError, TokenError):
         expression = to_identifier(name)
 
+    # Names like "$t", "@t", ":t", or "?" can parse as Parameter/Placeholder instead of
+    # Identifier. Fall back so callers (e.g. qualify_tables) always get an Identifier.
+    if not isinstance(expression, Identifier):
+        expression = to_identifier(name)
+
     return expression
 
 

@@ -823,6 +823,39 @@ class TestTrino(Validator):
                     with self.assertRaisesRegex(UnsupportedError, "unknown argument types"):
                         expression.sql("trino", unsupported_level=ErrorLevel.RAISE)
 
+    def test_decimal_literal_precision(self):
+        self.validate_all(
+            "SELECT DECIMAL '1.5'",
+            write={
+                "trino": "SELECT CAST('1.5' AS DECIMAL(2, 1))",
+                "snowflake": "SELECT CAST('1.5' AS DECIMAL(2, 1))",
+            },
+        )
+        self.validate_all(
+            "SELECT DECIMAL '12.345'",
+            write={
+                "trino": "SELECT CAST('12.345' AS DECIMAL(5, 3))",
+                "snowflake": "SELECT CAST('12.345' AS DECIMAL(5, 3))",
+            },
+        )
+        self.validate_identity(
+            "SELECT DECIMAL '-001.50'",
+            "SELECT CAST('-001.50' AS DECIMAL(3, 2))",
+        )
+        self.validate_identity(
+            "SELECT DECIMAL '0000012345.1234500000'",
+            "SELECT CAST('0000012345.1234500000' AS DECIMAL(15, 10))",
+        )
+        self.validate_identity(
+            "SELECT DECIMAL '1_2.3_4'",
+            "SELECT CAST('1_2.3_4' AS DECIMAL(4, 2))",
+        )
+        self.validate_identity("SELECT CAST('1.5' AS DECIMAL)")
+        self.validate_identity(
+            "SELECT DECIMAL(2, 1) '1.5'",
+            "SELECT CAST('1.5' AS DECIMAL(2, 1))",
+        )
+
     def test_temporal_literal_precision(self):
         for kind, value in (("TIMESTAMP", "2020-01-01 00:00:00"), ("TIME", "12:00:00")):
             for zone in ("", " +02:00"):

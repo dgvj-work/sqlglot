@@ -31,6 +31,7 @@ class TrinoParser(PrestoParser):
             ),
             lambda self, this, to: self._parse_temporal_literal(this, to),
         ),
+        exp.DType.DECIMAL: lambda self, this, to: self._parse_decimal_literal(this, to),
     }
     NO_PAREN_FUNCTIONS = {
         **PrestoParser.NO_PAREN_FUNCTIONS,
@@ -325,6 +326,27 @@ class TrinoParser(PrestoParser):
             data_type.set(
                 "expressions",
                 [exp.DataTypeParam(this=exp.Literal.number(len(match.group(1)) if match else 0))],
+            )
+
+        return self.expression(exp.Cast(this=this, to=data_type))
+
+    def _parse_decimal_literal(self, this: exp.Literal, data_type: exp.DataType) -> exp.Cast:
+        if not data_type.expressions:
+            text = this.name.replace("_", "").lstrip("+-")
+            if "." in text:
+                integral, fractional = text.split(".", 1)
+                scale = len(fractional)
+            else:
+                integral, scale = text, 0
+
+            integral = integral.lstrip("0") or "0"
+            precision = max(len(integral) + scale, 1)
+            data_type.set(
+                "expressions",
+                [
+                    exp.DataTypeParam(this=exp.Literal.number(precision)),
+                    exp.DataTypeParam(this=exp.Literal.number(scale)),
+                ],
             )
 
         return self.expression(exp.Cast(this=this, to=data_type))

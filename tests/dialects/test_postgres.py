@@ -589,13 +589,19 @@ class TestPostgres(Validator):
             "LISTEN c",
             "UNLISTEN *",
             "NOTIFY c, 'payload'",
+            "MOVE NEXT FROM c",
+            "MOVE FORWARD ALL FROM c",
+            "MOVE ABSOLUTE 7 FROM c",
+            "MOVE RELATIVE -1 FROM c",
             "DEALLOCATE PREPARE p",
             "DEALLOCATE ALL",
             "DISCARD ALL",
         ):
             with self.subTest(sql):
                 self.validate_identity(sql, check_command_warning=True).assert_is(exp.Command)
-        self.validate_identity("SELECT listen, notify, discard, deallocate, unlisten FROM t")
+        self.validate_identity(
+            "SELECT listen, notify, discard, deallocate, unlisten, move FROM t"
+        )
         self.validate_identity("SELECT CURRENT_SCHEMA")
         self.validate_identity("SELECT CURRENT_USER")
         self.validate_identity("SELECT CURRENT_ROLE")

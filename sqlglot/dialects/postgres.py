@@ -141,6 +141,7 @@ class Postgres(Dialect):
             "HSTORE": TokenType.HSTORE,
             "INT8": TokenType.BIGINT,
             "LISTEN": TokenType.COMMAND,
+            "MOVE": TokenType.COMMAND,
             "MONEY": TokenType.MONEY,
             "NAME": TokenType.NAME,
             "NOTIFY": TokenType.COMMAND,

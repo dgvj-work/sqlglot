@@ -4501,6 +4501,7 @@ class Parser:
 
             if from_:
                 this.set("from_", from_)
+                self._hoist_table_joins(this)
 
             this = self._parse_query_modifiers(this)
         elif not table and self._is_table_query():
@@ -4531,6 +4532,7 @@ class Parser:
             this = self._parse_derived_table_values()
         elif from_:
             this = exp.select("*").from_(from_.this, copy=False)
+            self._hoist_table_joins(this)
             this = self._parse_query_modifiers(this)
         elif self._match(TokenType.SUMMARIZE):
             table = self._match(TokenType.TABLE)
@@ -5837,6 +5839,25 @@ class Parser:
         self, alias_tokens: t.Collection[TokenType] | None = None
     ) -> t.Iterator[exp.Join]:
         return iter(lambda: self._parse_join(alias_tokens=alias_tokens), None)
+
+    def _hoist_table_joins(self, select: exp.Select) -> None:
+        """Move joins attached to the FROM table onto the Select.
+
+        Leading FROM (DuckDB FROM-first syntax) parses joins onto the table. Select-first
+        queries attach them to the Select. Normalize so optimizer rules that expect
+        Select-level joins (isolate_table_selects / merge_subqueries) keep them.
+        """
+        from_ = select.args.get("from_")
+        if not from_:
+            return
+
+        table = from_.this
+        joins = table.args.get("joins") if "joins" in table.arg_types else None
+        if not joins or select.args.get("joins"):
+            return
+
+        select.set("joins", joins)
+        table.set("joins", None)
 
     def _parse_table_joins(
         self, this: exp.Expr, alias_tokens: t.Collection[TokenType] | None = None

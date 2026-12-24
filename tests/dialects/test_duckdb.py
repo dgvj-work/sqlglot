@@ -3667,6 +3667,13 @@ class TestDuckDB(Validator):
             "PIVOT (FROM tbl_1 LEFT JOIN tbl_2 USING (id) SELECT *) ON col_1 USING SUM(col_2)",
             "PIVOT (SELECT * FROM tbl_1 LEFT JOIN tbl_2 USING (id)) ON col_1 USING SUM(col_2)",
         )
+        # FROM-first joins must land on the Select (same shape as SELECT-first)
+        from_first = self.validate_identity(
+            "FROM t1 AS a JOIN t2 AS b ON a.id = b.id SELECT a.id",
+            "SELECT a.id FROM t1 AS a JOIN t2 AS b ON a.id = b.id",
+        )
+        self.assertTrue(from_first.args.get("joins"))
+        self.assertIsNone(from_first.args["from_"].this.args.get("joins"))
 
     def test_analyze(self):
         self.validate_identity("ANALYZE")

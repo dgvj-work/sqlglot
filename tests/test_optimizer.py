@@ -3034,6 +3034,26 @@ SELECT :with_,WITH :expressions,CTE :this,UNION :this,SELECT :expressions,1,:exp
                     f"SELECT t.{src} * 2 AS derived, t.x AS src, t.s AS obj FROM t AS t WHERE t.{obj}.f > 0",
                 )
 
+    def test_optimize_from_first_joins(self):
+        # DuckDB FROM-first syntax must keep joins through isolate_table_selects / merge_subqueries
+        schema = {
+            "orders": {"id": "INT", "customer_id": "INT"},
+            "customers": {"id": "INT", "name": "TEXT"},
+        }
+        for sql in (
+            "FROM orders AS o JOIN customers AS c ON o.customer_id = c.id SELECT o.id",
+            "FROM orders AS o LEFT JOIN customers AS c ON o.customer_id = c.id SELECT o.id",
+            "FROM orders AS o, customers AS c SELECT o.id",
+        ):
+            with self.subTest(sql=sql):
+                optimized = optimizer.optimize(sql, schema=schema, dialect="duckdb")
+                self.assertTrue(
+                    optimized.args.get("joins")
+                    or (optimized.args.get("from_") and optimized.args["from_"].this.args.get("joins")),
+                    f"join dropped from optimized SQL: {optimized.sql('duckdb')}",
+                )
+                self.assertIn("JOIN", optimized.sql("duckdb").upper())
+
     def test_optimize_joins(self):
         self.check_file(
             "optimize_joins",

@@ -2304,6 +2304,99 @@ def regexp_replace_sql(self: Generator, expression: exp.RegexpReplace) -> str:
     )
 
 
+def build_regexp_replace_java(args: list) -> exp.RegexpReplace:
+    """Build REGEXP_REPLACE for dialects that use Java Matcher replacement syntax."""
+    regexp_replace = exp.RegexpReplace.from_arg_list(args)
+    if not regexp_replace.args.get("replacement"):
+        regexp_replace.set("replacement", exp.Literal.string(""))
+    regexp_replace.set("java_replacement", True)
+    return regexp_replace
+
+
+def java_to_posix_regexp_replacement(replacement: str) -> str | None:
+    """Convert Java `$n` / `\\x` replacement syntax to POSIX `\\n` style.
+
+    Returns None when named groups (`${name}`) are present.
+    """
+    if "${" in replacement:
+        return None
+
+    out: list[str] = []
+    i = 0
+    n = len(replacement)
+    while i < n:
+        ch = replacement[i]
+        if ch == "\\" and i + 1 < n:
+            out.append(replacement[i + 1])
+            i += 2
+        elif ch == "$" and i + 1 < n and replacement[i + 1].isdigit():
+            j = i + 1
+            while j < n and replacement[j].isdigit():
+                j += 1
+            out.append("\\" + replacement[i + 1 : j])
+            i = j
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def posix_to_java_regexp_replacement(replacement: str) -> str:
+    """Convert POSIX `\\n` replacement syntax to Java `$n` / `\\x` style."""
+    out: list[str] = []
+    i = 0
+    n = len(replacement)
+    while i < n:
+        ch = replacement[i]
+        if ch == "\\" and i + 1 < n:
+            nxt = replacement[i + 1]
+            if nxt.isdigit():
+                j = i + 1
+                while j < n and replacement[j].isdigit():
+                    j += 1
+                out.append("$" + replacement[i + 1 : j])
+                i = j
+            else:
+                out.append("\\" + nxt)
+                i += 2
+        elif ch == "$":
+            out.append("\\$")
+            i += 1
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out)
+
+
+def rewrite_regexp_replace_replacement(
+    self: Generator,
+    expression: exp.RegexpReplace,
+    *,
+    to_java: bool,
+) -> exp.Expr:
+    """Rewrite a REGEXP_REPLACE replacement between Java and POSIX backref styles."""
+    replacement = expression.args.get("replacement") or exp.Literal.string("")
+    is_java = bool(expression.args.get("java_replacement"))
+
+    if to_java == is_java:
+        return replacement
+
+    if not replacement.is_string:
+        self.unsupported(
+            "Cannot convert non-literal REGEXP_REPLACE replacement between Java and POSIX syntax"
+        )
+        return replacement
+
+    if to_java:
+        return exp.Literal.string(posix_to_java_regexp_replacement(replacement.name))
+
+    converted = java_to_posix_regexp_replacement(replacement.name)
+    if converted is None:
+        self.unsupported("Named Java REGEXP_REPLACE groups (${...}) are unsupported")
+        return replacement
+    return exp.Literal.string(converted)
+
+
 def pivot_column_names(aggregations: Iterable[exp.Expr], dialect: DialectType) -> list[str]:
     names: list[str] = []
     for agg in aggregations:

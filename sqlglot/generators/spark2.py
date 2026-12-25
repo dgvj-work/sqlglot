@@ -9,6 +9,7 @@ from sqlglot.dialects.dialect import (
     bracket_to_element_at_sql,
     is_parse_json,
     rename_func,
+    rewrite_regexp_replace_replacement,
     timestamptrunc_sql,
     weekstart_unit_to_str,
 )
@@ -201,7 +202,7 @@ class Spark2Generator(HiveGenerator):
                 "REGEXP_REPLACE",
                 e.this,
                 e.expression,
-                e.args.get("replacement") or exp.Literal.string(""),
+                rewrite_regexp_replace_replacement(self, e, to_java=True),
                 e.args.get("position"),
             ),
             exp.Select: transforms.preprocess(

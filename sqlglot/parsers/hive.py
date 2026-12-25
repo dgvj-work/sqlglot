@@ -4,7 +4,12 @@ import typing as t
 from decimal import Decimal
 
 from sqlglot import exp, parser
-from sqlglot.dialects.dialect import build_formatted_time, build_regexp_extract, isnull_to_is_null
+from sqlglot.dialects.dialect import (
+    build_formatted_time,
+    build_regexp_extract,
+    build_regexp_replace_java,
+    isnull_to_is_null,
+)
 from sqlglot.helper import seq_get
 from sqlglot.parser import IsPredicatePrecedence
 from sqlglot.tokens import TokenType
@@ -118,6 +123,7 @@ class HiveParser(parser.Parser):
         "NAMED_STRUCT": _build_named_struct,
         "REGEXP_EXTRACT": build_regexp_extract(exp.RegexpExtract),
         "REGEXP_EXTRACT_ALL": build_regexp_extract(exp.RegexpExtractAll),
+        "REGEXP_REPLACE": build_regexp_replace_java,
         "SEQUENCE": exp.GenerateSeries.from_arg_list,
         "SIZE": exp.ArraySize.from_arg_list,
         "SPLIT": exp.RegexpSplit.from_arg_list,

@@ -2059,3 +2059,37 @@ TBLPROPERTIES (
         self.validate_identity(
             "FROM x INSERT OVERWRITE TABLE a SELECT k GROUP BY k WITH ROLLUP INSERT INTO b SELECT v"
         )
+
+    def test_regexp_replace_java_backreferences(self):
+        # Spark/Hive use Java $n group refs; DuckDB/Postgres use \n (#9709)
+        self.validate_all(
+            "SELECT REGEXP_REPLACE('Hello World', '(o)', '<$1>') AS x",
+            write={
+                "spark": "SELECT REGEXP_REPLACE('Hello World', '(o)', '<$1>') AS x",
+                "hive": "SELECT REGEXP_REPLACE('Hello World', '(o)', '<$1>') AS x",
+                "duckdb": "SELECT REGEXP_REPLACE('Hello World', '(o)', '<\\1>', 'g') AS x",
+                "postgres": "SELECT REGEXP_REPLACE('Hello World', '(o)', '<\\1>', 'g') AS x",
+            },
+        )
+        # Reverse: DuckDB/Postgres \1 becomes Spark/Hive $1
+        duck = parse_one(
+            r"SELECT REGEXP_REPLACE('Hello World', '(o)', '<\1>') AS x", read="duckdb"
+        )
+        self.assertEqual(
+            duck.sql("spark"), "SELECT REGEXP_REPLACE('Hello World', '(o)', '<$1>') AS x"
+        )
+        self.assertEqual(
+            duck.sql("hive"), "SELECT REGEXP_REPLACE('Hello World', '(o)', '<$1>') AS x"
+        )
+        # Java \$ → literal $; SQL string needs \\$ so the replacement value is \$
+        self.validate_all(
+            r"SELECT REGEXP_REPLACE(col, '(o)', '\\$1') AS x",
+            write={
+                "spark": r"SELECT REGEXP_REPLACE(col, '(o)', '\\$1') AS x",
+                "duckdb": "SELECT REGEXP_REPLACE(col, '(o)', '$1', 'g') AS x",
+            },
+        )
+        with self.assertRaises(UnsupportedError):
+            parse_one(
+                "SELECT REGEXP_REPLACE(col, '(o)', replacement) AS x", read="spark"
+            ).sql("duckdb", unsupported_level=ErrorLevel.RAISE)

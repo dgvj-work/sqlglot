@@ -19,8 +19,8 @@ from sqlglot.dialects.dialect import (
     no_ilike_sql,
     no_recursive_cte_sql,
     regexp_extract_sql,
-    regexp_replace_sql,
     rename_func,
+    rewrite_regexp_replace_replacement,
     right_to_substring_sql,
     strposition_sql,
     struct_extract_sql,
@@ -330,7 +330,6 @@ class HiveGenerator(generator.Generator):
         exp.ApproxQuantile: rename_func("PERCENTILE_APPROX"),
         exp.RegexpExtract: regexp_extract_sql,
         exp.RegexpExtractAll: regexp_extract_sql,
-        exp.RegexpReplace: regexp_replace_sql,
         exp.RegexpLike: lambda self, e: self.binary(e, "RLIKE"),
         exp.RegexpSplit: rename_func("SPLIT"),
         exp.Right: right_to_substring_sql,
@@ -482,6 +481,15 @@ class HiveGenerator(generator.Generator):
             return ""
 
         return super()._jsonpathkey_sql(expression)
+
+    @unsupported_args("position", "occurrence", "modifiers")
+    def regexpreplace_sql(self, expression: exp.RegexpReplace) -> str:
+        return self.func(
+            "REGEXP_REPLACE",
+            expression.this,
+            expression.expression,
+            rewrite_regexp_replace_replacement(self, expression, to_java=True),
+        )
 
     def parameter_sql(self, expression: exp.Parameter) -> str:
         this = self.sql(expression, "this")

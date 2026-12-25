@@ -489,6 +489,8 @@ class RegexpReplace(Expression, Func):
         "occurrence": False,
         "modifiers": False,
         "single_replace": False,
+        # True when the replacement uses Java Matcher syntax ($n / \$), e.g. Spark/Hive
+        "java_replacement": False,
     }
 
 

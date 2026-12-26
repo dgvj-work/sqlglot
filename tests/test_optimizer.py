@@ -3122,6 +3122,32 @@ SELECT :with_,WITH :expressions,CTE :this,UNION :this,SELECT :expressions,1,:exp
         self.assertEqual(optimized_positional, positional_sql)
         self.assertEqual(self.conn.execute(optimized_positional).fetchall(), [(None,)])
 
+        # https://github.com/tobymao/sqlglot/issues/9710
+        schema = {"a": {"k": "INT"}, "b": {"k": "INT"}}
+        sql = """
+            SELECT a.k FROM a LEFT JOIN (SELECT DISTINCT b.k FROM b) AS u
+              ON (a.k < 3 AND u.k > 1)
+              OR (a.k < 4 AND u.k > 2)
+              OR (a.k < 5 AND u.k > 3)
+              OR (a.k < 6 AND u.k > 4)
+              OR (a.k = u.k AND a.k > 0)
+        """
+        with sqlite3.connect(":memory:") as db:
+            db.executescript(
+                """
+                CREATE TABLE a(k INTEGER);
+                CREATE TABLE b(k INTEGER);
+                INSERT INTO a VALUES (1);
+                INSERT INTO b VALUES (1), (2);
+                """
+            )
+            expected = db.execute(sql).fetchall()
+            optimized = optimizer.optimize(
+                parse_one(sql, read="sqlite"), schema=schema, dialect="sqlite"
+            ).sql(dialect="sqlite")
+            self.assertIn("JOIN", optimized.upper())
+            self.assertEqual(db.execute(optimized).fetchall(), expected)
+
     def test_eliminate_positional_joins(self):
         for dialect, kind in (("duckdb", "POSITIONAL"), ("clickhouse", "PASTE")):
             for source in ("SELECT 1 AS b", "SELECT COUNT(*) AS b FROM y"):

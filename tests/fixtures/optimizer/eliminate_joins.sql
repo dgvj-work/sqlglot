@@ -775,3 +775,59 @@ SELECT
 FROM x
 ORDER BY
   x.a;
+
+# title: Preserve left join when only some OR branches equate keys
+# execute: true
+SELECT
+  x.a
+FROM x
+LEFT JOIN (
+  SELECT DISTINCT
+    y.b
+  FROM y
+) AS y
+  ON (
+    x.a < 3 AND y.b > 1
+  ) OR (
+    x.a = y.b AND x.a > 0
+  )
+ORDER BY
+  x.a;
+SELECT
+  x.a
+FROM x
+LEFT JOIN (
+  SELECT DISTINCT
+    y.b
+  FROM y
+) AS y
+  ON (
+    x.a < 3 AND y.b > 1
+  ) OR (
+    x.a = y.b AND x.a > 0
+  )
+ORDER BY
+  x.a;
+
+# title: Remove left join when every OR branch equates the same keys
+# execute: true
+SELECT
+  x.a
+FROM x
+LEFT JOIN (
+  SELECT DISTINCT
+    y.b
+  FROM y
+) AS y
+  ON (
+    x.a = y.b AND x.a > 1
+  ) OR (
+    x.a = y.b AND x.a < 10
+  )
+ORDER BY
+  x.a;
+SELECT
+  x.a
+FROM x
+ORDER BY
+  x.a;

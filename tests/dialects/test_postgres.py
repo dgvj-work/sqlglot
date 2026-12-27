@@ -595,7 +595,10 @@ class TestPostgres(Validator):
         ):
             with self.subTest(sql):
                 self.validate_identity(sql, check_command_warning=True).assert_is(exp.Command)
-        self.validate_identity("SELECT listen, notify, discard, deallocate, unlisten FROM t")
+        self.validate_identity("CHECKPOINT").assert_is(exp.Command)
+        self.validate_identity(
+            "SELECT listen, notify, discard, deallocate, unlisten, checkpoint FROM t"
+        )
         self.validate_identity("SELECT CURRENT_SCHEMA")
         self.validate_identity("SELECT CURRENT_USER")
         self.validate_identity("SELECT CURRENT_ROLE")

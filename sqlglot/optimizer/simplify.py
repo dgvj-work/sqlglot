@@ -337,7 +337,7 @@ def _parenthesize_nested_connector(expression: exp.Expr, parent: exp.Expr | None
     connector type, in which case flattening is safe by associativity.
     """
     if isinstance(expression, exp.Connector) and (
-        isinstance(parent, exp.Not)
+        isinstance(parent, (exp.Not, exp.Is, exp.NullSafeEQ, exp.NullSafeNEQ))
         or (isinstance(parent, exp.Connector) and type(parent) is not type(expression))
     ):
         return exp.paren(expression, copy=False)
@@ -882,7 +882,8 @@ class Simplifier:
         This is done because comparison simplification is only done on lt/lte/gt/gte.
         """
         if isinstance(expression, exp.Between):
-            negate = isinstance(expression.parent, exp.Not)
+            parent = expression.parent
+            negate = isinstance(parent, exp.Not)
             symmetric = expression.args.get("symmetric")
             this = expression.this
             low = expression.args["low"]
@@ -905,7 +906,9 @@ class Simplifier:
                     copy=False,
                 )
 
-            if negate or symmetric:
+            if negate or symmetric or isinstance(
+                parent, (exp.Is, exp.NullSafeEQ, exp.NullSafeNEQ)
+            ):
                 expression = exp.paren(expression, copy=False)
 
         return expression

@@ -2268,3 +2268,11 @@ a IS DISTINCT FROM b BETWEEN 0 AND 1;
 # dialect: sqlite
 a IS NOT DISTINCT FROM b NOT BETWEEN 0 AND 1;
 (a IS b) < 0 OR (a IS b) > 1;
+
+# dialect: postgres
+a BETWEEN 1 AND 2 IS FALSE;
+(a <= 2 AND a >= 1) IS FALSE;
+
+# dialect: postgres
+a BETWEEN 1 AND 2 IS NULL;
+(a <= 2 AND a >= 1) IS NULL;

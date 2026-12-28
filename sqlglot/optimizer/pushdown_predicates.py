@@ -6,7 +6,7 @@ import typing as t
 from sqlglot import exp
 from sqlglot.optimizer.helpers import projection_has_aggregate
 from sqlglot.optimizer.normalize import normalized
-from sqlglot.optimizer.scope import build_scope, find_in_scope, Scope
+from sqlglot.optimizer.scope import build_scope, find_all_in_scope, find_in_scope, Scope
 from sqlglot.optimizer.simplify import simplify
 from sqlglot import Dialect
 
@@ -266,7 +266,7 @@ def nodes_for_predicate(
     scope_ref_count: Mapping[int, int],
 ) -> dict[str, exp.Expr]:
     nodes: dict[str, exp.Expr] = {}
-    columns = list(predicate.find_all(exp.Column))
+    columns = list(find_all_in_scope(predicate, exp.Column))
     tables = {c.table for c in columns if c.table}
     where_condition = isinstance(predicate.find_ancestor(exp.Join, exp.Where), exp.Where)
 
@@ -360,14 +360,15 @@ def replace_aliases(source: exp.Select, predicate: exp.Expr) -> exp.Expr:
         else:
             aliases[select.name] = select
 
-    def _replace_alias(column: exp.Expr) -> exp.Expr:
-        if isinstance(column, exp.Column) and column.name in aliases:
-            replaced = aliases[column.name].copy()
-            if isinstance(replaced, OPERATOR_EXPRESSIONS) and isinstance(
-                column.parent, OPERATOR_EXPRESSIONS
-            ):
-                replaced = exp.paren(replaced, copy=False)
-            return replaced
-        return column
+    for column in list(find_all_in_scope(predicate, exp.Column)):
+        if column.name not in aliases:
+            continue
 
-    return predicate.transform(_replace_alias)
+        replaced = aliases[column.name].copy()
+        if isinstance(replaced, OPERATOR_EXPRESSIONS) and isinstance(
+            column.parent, OPERATOR_EXPRESSIONS
+        ):
+            replaced = exp.paren(replaced, copy=False)
+        column.replace(replaced)
+
+    return predicate

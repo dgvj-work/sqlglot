@@ -28,6 +28,22 @@ DATETIME_TYPES = (
     exp.DType.TIMESTAMPTZ,
     exp.DType.TIMESTAMPLTZ,
 )
+
+# In SQLite, || binds tighter than arithmetic and bitwise ops (unlike Postgres/DuckDB).
+# Wrap those operands when generating so transpiled grouping is preserved.
+_LOOSE_THAN_DPIPE = (
+    exp.Add,
+    exp.Sub,
+    exp.Mul,
+    exp.Div,
+    exp.IntDiv,
+    exp.Mod,
+    exp.BitwiseAnd,
+    exp.BitwiseOr,
+    exp.BitwiseXor,
+    exp.BitwiseLeftShift,
+    exp.BitwiseRightShift,
+)
 DATE_PART_FORMATS = {
     "YEAR": "%Y",
     "MONTH": "%m",
@@ -504,6 +520,17 @@ class SQLiteGenerator(generator.Generator):
             else:
                 self.unsupported("Clamping month-end interval arithmetic requires SQLite 3.46+")
         return unit_name, modifiers
+
+    def dpipe_sql(self, expression: exp.DPipe) -> str:
+        if self.dialect.STRICT_STRING_CONCAT and expression.args.get("safe"):
+            return self.func("CONCAT", *(exp.cast(e, exp.DType.TEXT) for e in expression.flatten()))
+
+        for arg in ("this", "expression"):
+            child = expression.args.get(arg)
+            if isinstance(child, _LOOSE_THAN_DPIPE):
+                expression.set(arg, exp.paren(child, copy=False))
+
+        return self.binary(expression, "||")
 
     def add_sql(self, expression: exp.Add) -> str:
         operands = _date_delta_operands(expression)

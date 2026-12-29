@@ -1497,6 +1497,32 @@ class TestSQLite(Validator):
         self.validate_identity("SELECT a - b ->> c FROM t", "SELECT a - (b ->> c) FROM t")
         self.validate_identity("SELECT a ->> b + c FROM t", "SELECT (a ->> b) + c FROM t")
         self.validate_identity("SELECT -a || b FROM t")
+        # Dialects where || binds looser than +/* must parenthesize when writing SQLite
+        self.validate_all(
+            "SELECT 'Total: ' || (price + tax) FROM items",
+            read={
+                "duckdb": "SELECT 'Total: ' || price + tax FROM items",
+                "postgres": "SELECT 'Total: ' || price + tax FROM items",
+            },
+        )
+        self.validate_all(
+            "SELECT (price + tax) || ' USD' FROM items",
+            read={
+                "duckdb": "SELECT price + tax || ' USD' FROM items",
+                "postgres": "SELECT price + tax || ' USD' FROM items",
+            },
+        )
+        self.validate_all(
+            "SELECT (price * tax) || ' USD' FROM items",
+            read={
+                "duckdb": "SELECT price * tax || ' USD' FROM items",
+                "postgres": "SELECT price * tax || ' USD' FROM items",
+            },
+        )
+        self.validate_all(
+            "SELECT 'Total: ' || (price + tax) FROM items",
+            read={"mysql": "SELECT CONCAT('Total: ', price + tax) FROM items"},
+        )
         self.validate_identity("SELECT a || b COLLATE NOCASE FROM t ORDER BY 1")
         self.validate_identity(
             "SELECT a COLLATE NOCASE || b -> c FROM t",

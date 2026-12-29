@@ -490,6 +490,24 @@ FROM
 ORDER BY t1.row_num, t1.a;
 WITH t1 AS (SELECT x.a AS a, x.b AS b, ROW_NUMBER() OVER (PARTITION BY x.a ORDER BY x.a) AS row_num FROM x AS x) SELECT t1.row_num AS row_num, t1.a AS a FROM t1 AS t1 ORDER BY t1.row_num, t1.a;
 
+# title: Test prevent merging of window if in partition by of outer window
+WITH t1 AS (
+  SELECT
+    x.a AS a,
+    x.a - ROW_NUMBER() OVER (PARTITION BY x.b ORDER BY x.a) AS grp
+  FROM
+    x
+)
+SELECT
+  t1.a AS a,
+  ROW_NUMBER() OVER (PARTITION BY t1.grp ORDER BY t1.a) AS pos
+FROM
+  t1
+ORDER BY
+  t1.a,
+  pos;
+WITH t1 AS (SELECT x.a AS a, x.a - ROW_NUMBER() OVER (PARTITION BY x.b ORDER BY x.a) AS grp FROM x AS x) SELECT t1.a AS a, ROW_NUMBER() OVER (PARTITION BY t1.grp ORDER BY t1.a) AS pos FROM t1 AS t1 ORDER BY t1.a, pos;
+
 # title: Test preventing merging of window nested under complex projection if in order by
 WITH t1 AS (
   SELECT

@@ -694,6 +694,28 @@ class TestExecutor(unittest.TestCase):
             ],
         )
 
+        # Shared column names across join sides must keep distinct column_ranges
+        customers_orders = {
+            "customers": [{"id": 1, "name": "Ann"}, {"id": 2, "name": "Bob"}],
+            "orders": [
+                {"id": 101, "customer_id": 1},
+                {"id": 102, "customer_id": 1},
+                {"id": 103, "customer_id": 2},
+            ],
+        }
+        self.assertEqual(
+            execute(
+                """
+            SELECT c.id, COUNT(*) AS n, MAX(o.id) AS last_order
+            FROM customers AS c
+            JOIN orders AS o ON c.id = o.customer_id
+            GROUP BY c.id
+            """,
+                tables=customers_orders,
+            ).rows,
+            [(1, 2, 102), (2, 1, 103)],
+        )
+
         self.assertEqual(
             execute(
                 """

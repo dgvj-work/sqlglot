@@ -23,11 +23,9 @@ class Table:
         self.range_reader = RangeReader(self)
 
     def add_columns(self, *columns: str) -> None:
+        # Do not extend column_range: appended columns belong to the aggregate
+        # operand table, not this join side's original range.
         self.columns += columns
-        if self.column_range:
-            self.column_range = range(
-                self.column_range.start, self.column_range.stop + len(columns)
-            )
         self.reader = RowReader(self.columns, self.column_range)
 
     def append(self, row: t.Any) -> None:

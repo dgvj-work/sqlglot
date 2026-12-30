@@ -1962,7 +1962,8 @@ def months_between_sql(self: Generator, expression: exp.MonthsBetween) -> str:
         this=whole_months_only, true=exp.Literal.number("0"), false=fractional
     )
 
-    return self.sql(result)
+    # + / - / * bind tighter than the DATE_DIFF + CASE expansion, so wrap the sum
+    return self.sql(exp.paren(result, copy=False))
 
 
 def build_array_lambda_func(

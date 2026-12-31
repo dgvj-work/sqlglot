@@ -1038,7 +1038,12 @@ class TokenizerCore:
             ):
                 self._advance(alnum=True)
                 _peek = self._peek
-            self._comments.append(self._text[comment_start_size:])
+            comment = self._text[comment_start_size:]
+            # When comments only end at \n, a CRLF line ending leaves a trailing \r
+            # in the comment text. Strip that delimiter CR; keep mid-comment \r.
+            if _peek == "\n" and comment.endswith("\r"):
+                comment = comment[:-1]
+            self._comments.append(comment)
 
         if (
             comment_start == self.hint_start

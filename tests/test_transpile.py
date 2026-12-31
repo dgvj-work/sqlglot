@@ -206,6 +206,15 @@ class TestTranspile(unittest.TestCase):
         self.validate("SELECT 3>=3", "SELECT 3 >= 3")
         self.validate("SELECT a\r\nFROM b", "SELECT a FROM b")
 
+        # Dialects that only end line comments at \n must drop the CR of a CRLF ending.
+        for dialect in ("mysql", "sqlite", "clickhouse", "singlestore"):
+            self.validate(
+                "-- hello\r\nSELECT 1",
+                "/* hello */ SELECT 1",
+                read=dialect,
+                write=dialect,
+            )
+
     def test_comments(self):
         self.validate(
             "select /* asfd /* asdf */ asdf */ 1",

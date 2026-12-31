@@ -1,6 +1,6 @@
 import unittest
 
-from sqlglot.dialects import BigQuery
+from sqlglot.dialects import BigQuery, ClickHouse, MySQL, SQLite
 from sqlglot.errors import TokenError
 from sqlglot.tokens import Tokenizer, TokenType
 
@@ -127,6 +127,21 @@ x"""
                     (TokenType.NUMBER, "1"),
                 ],
             )
+
+    def test_crlf_line_comment(self):
+        # Dialects that only end line comments at \n must still drop the CR of CRLF.
+        for tokenizer in (MySQL.Tokenizer(), SQLite.Tokenizer(), ClickHouse.Tokenizer()):
+            with self.subTest(tokenizer.__class__.__module__):
+                tokens = tokenizer.tokenize("-- hello\r\nSELECT 1")
+                self.assertEqual(tokens[0].comments, [" hello"])
+
+                # A mid-comment \r is not a line ending and must be kept (#8465).
+                tokens = tokenizer.tokenize("SELECT 1 -- x\r+1")
+                self.assertEqual(tokens[1].comments, [" x\r+1"])
+
+        # Default tokenizer ends comments at \r, so CRLF never leaves a trailing CR.
+        tokens = Tokenizer().tokenize("-- hello\r\nSELECT 1")
+        self.assertEqual(tokens[0].comments, [" hello"])
 
     def test_command(self):
         tokens = Tokenizer().tokenize("SHOW;")

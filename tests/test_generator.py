@@ -2,9 +2,9 @@ import gc
 import tracemalloc
 import unittest
 
-from sqlglot import exp, parse_one
+from sqlglot import exp, parse_one, transpile
 from sqlglot.dialects import Dialect, Dialects
-from sqlglot.errors import ErrorLevel, UnsupportedError
+from sqlglot.errors import ErrorLevel, SqlglotError, UnsupportedError
 from sqlglot.expressions import Expression, Func
 from sqlglot.generator import logger as generator_logger
 from sqlglot.parsers.snowflake import SnowflakeParser
@@ -96,6 +96,18 @@ class TestGenerator(unittest.TestCase):
 
         sql = "SELECT a" + (" // a" * 1000)
         self.assertEqual(parse_one(sql, read="duckdb").sql("duckdb", copy=False), sql)
+
+    def test_generator_recursion_error(self):
+        # Deep Dot chains parse, but generation can exceed the recursion limit.
+        # Surface that as SqlglotError instead of a raw RecursionError (#9728).
+        sql = "SELECT " + "a." * 340 + "b"
+        message = "Maximum recursion depth exceeded while generating SQL"
+        with self.assertRaisesRegex(SqlglotError, message) as ctx:
+            transpile(sql)
+        self.assertIsInstance(ctx.exception.__cause__, RecursionError)
+
+        with self.assertRaisesRegex(SqlglotError, message):
+            parse_one(sql).sql()
 
     def test_overlap_operator(self):
         for op in ("&<", "&>"):

@@ -8,7 +8,7 @@ from decimal import Decimal
 from functools import reduce, wraps
 
 from sqlglot import exp
-from sqlglot.errors import ErrorLevel, UnsupportedError, concat_messages
+from sqlglot.errors import ErrorLevel, SqlglotError, UnsupportedError, concat_messages
 from sqlglot.expressions import apply_index_offset
 from sqlglot.expressions.core import maybe_parse
 from sqlglot.helper import csv, name_sequence, seq_get
@@ -1046,7 +1046,15 @@ class Generator:
         expression = self.preprocess(expression)
 
         self.unsupported_messages = []
-        sql = self.sql(expression)
+        try:
+            sql = self.sql(expression)
+        except RecursionError as e:
+            # Parser already converts RecursionError to ParseError; do the same for
+            # generation so deep ASTs fail with a sqlglot error instead of crashing.
+            error = SqlglotError("Maximum recursion depth exceeded while generating SQL")
+            error.__cause__ = e
+            raise error
+
         # A trailing newline in a raw command can terminate a line comment.
         sql = sql.lstrip() if isinstance(expression, exp.Command) else sql.strip()
 

@@ -697,6 +697,23 @@ class TestParser(unittest.TestCase):
             self.assertEqual(error["description"], message)
             self.assertEqual(error["into_expression"], exp.Expr)
 
+    def test_parser_max_parse_depth(self):
+        # Deep paren nesting must fail with ParseError before native stack overflow (#9733).
+        # Patch to a shallow limit so pure Python hits the counter before sys recursion.
+        message = "Maximum recursion depth exceeded while parsing"
+        with patch.object(Parser, "MAX_PARSE_DEPTH", 5):
+            too_deep = "SELECT " + "(" * 6 + "1" + ")" * 6
+            with self.assertRaisesRegex(ParseError, message):
+                parse_one(too_deep)
+            with self.assertRaisesRegex(ParseError, message):
+                transpile(too_deep)
+
+            ok = "SELECT " + "(" * 5 + "1" + ")" * 5
+            self.assertEqual(parse_one(ok).sql(), ok)
+
+        # A failed deep parse must not poison the next parse.
+        self.assertEqual(parse_one("SELECT 1").sql(), "SELECT 1")
+
     def test_space(self):
         self.assertEqual(
             parse_one("SELECT ROW() OVER(PARTITION  BY x) FROM x GROUP  BY y").sql(),

@@ -436,6 +436,10 @@ class Parser:
             after parsing each statement.
     """
 
+    # Cap nested parentheses before native/Python stacks overflow. max_nodes cannot
+    # stop this: nodes are counted when expressions are built on the way back up.
+    MAX_PARSE_DEPTH: t.ClassVar[int] = 200
+
     __slots__ = (
         "error_level",
         "error_message_context",
@@ -457,6 +461,7 @@ class Parser:
         "_chunk_index",
         "_tokens_size",
         "_node_count",
+        "_parse_depth",
     )
 
     FUNCTIONS: t.ClassVar[dict[str, t.Callable]] = {
@@ -2150,6 +2155,7 @@ class Parser:
         self._chunk_ends: dict[int, int] = {}
         self._chunk_index: i64 = 0
         self._node_count: int = 0
+        self._parse_depth: int = 0
 
     def reset(self) -> None:
         self.sql = ""
@@ -2166,6 +2172,7 @@ class Parser:
         self._chunk_ends.clear()
         self._chunk_index = 0
         self._node_count = 0
+        self._parse_depth = 0
 
     def _advance(self, times: i64 = 1) -> None:
         index = self._index + times
@@ -7841,39 +7848,48 @@ class Parser:
         if not self._match(TokenType.L_PAREN):
             return None
 
-        comments = self._prev_comments
-        query = self._parse_select()
+        self._parse_depth += 1
+        if self._parse_depth > self.MAX_PARSE_DEPTH:
+            # Always raise: ErrorLevel.IGNORE must not keep descending into a segfault
+            # under sqlglot[c] (Python 3.12/3.13 recursion counters do not protect C stacks).
+            raise self._make_error("Maximum recursion depth exceeded while parsing")
 
-        if query:
-            expressions = [query]
-        else:
-            expressions = self._parse_expressions()
+        try:
+            comments = self._prev_comments
+            query = self._parse_select()
 
-        this = seq_get(expressions, 0)
+            if query:
+                expressions = [query]
+            else:
+                expressions = self._parse_expressions()
 
-        if not this and self._match(TokenType.R_PAREN, advance=False):
-            this = self.expression(exp.Tuple())
-        elif len(expressions) > 1 or self._prev.token_type == TokenType.COMMA:
-            this = self.expression(exp.Tuple(expressions=expressions))
-        elif isinstance(this, exp.UNWRAPPED_QUERIES):
-            this = self._parse_subquery(this=this, parse_alias=False)
-        elif isinstance(this, (exp.Subquery, exp.Values)):
-            this = self._parse_subquery(
-                this=self._parse_query_modifiers(self._parse_set_operations(this)),
-                parse_alias=False,
-            )
-        else:
-            this = self.expression(exp.Paren(this=this))
+            this = seq_get(expressions, 0)
 
-        if this:
-            this.add_comments(comments)
+            if not this and self._match(TokenType.R_PAREN, advance=False):
+                this = self.expression(exp.Tuple())
+            elif len(expressions) > 1 or self._prev.token_type == TokenType.COMMA:
+                this = self.expression(exp.Tuple(expressions=expressions))
+            elif isinstance(this, exp.UNWRAPPED_QUERIES):
+                this = self._parse_subquery(this=this, parse_alias=False)
+            elif isinstance(this, (exp.Subquery, exp.Values)):
+                this = self._parse_subquery(
+                    this=self._parse_query_modifiers(self._parse_set_operations(this)),
+                    parse_alias=False,
+                )
+            else:
+                this = self.expression(exp.Paren(this=this))
 
-        self._match_r_paren(expression=this)
+            if this:
+                this.add_comments(comments)
 
-        if isinstance(this, exp.Paren) and isinstance(this.this, exp.AggFunc):
-            return self._parse_window(this)
+            self._match_r_paren(expression=this)
 
-        return this
+            if isinstance(this, exp.Paren) and isinstance(this.this, exp.AggFunc):
+                return self._parse_window(this)
+
+            return this
+        finally:
+            self._parse_depth -= 1
 
     def _parse_primary(self) -> exp.Expr | None:
         if self._match_set(self.PRIMARY_PARSERS):
